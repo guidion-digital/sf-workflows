@@ -12,8 +12,6 @@ name: Notify standards update
 #   jobs:
 #     notify:
 #       uses: guidion-digital/sf-workflows/.github/workflows/notify_standards_update.yaml@v1
-#       with:
-#         slack_channel: ${{ vars.SLACK_CHANNEL }}
 #       secrets:
 #         SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
 #
@@ -25,7 +23,8 @@ on:
       slack_channel:
         description: Slack channel the message is posted to
         type: string
-        required: true
+        required: false
+        default: 'tectonic-code'
       slack_mention:
         description: >-
           Who to mention. Plain text such as @tectonic-devs may not notify a user group;
