@@ -1,0 +1,105 @@
+name: Notify standards update
+
+# Reusable workflow. Posts a Slack message telling developers that the Guidion Salesforce
+# standards repo was updated and that they should refresh their local config.
+#
+# Call it from the standards repo on pushes to its prod branch:
+#
+#   on:
+#     push:
+#       branches: [prod]
+#       paths: ['standards/**']
+#   jobs:
+#     notify:
+#       uses: guidion-digital/sf-workflows/.github/workflows/notify_standards_update.yaml@v1
+#       with:
+#         slack_channel: ${{ vars.SLACK_CHANNEL }}
+#       secrets:
+#         SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
+#
+# A Slack failure only raises a warning. It never fails the calling workflow.
+
+on:
+  workflow_call:
+    inputs:
+      slack_channel:
+        description: Slack channel the message is posted to
+        type: string
+        required: true
+      slack_mention:
+        description: >-
+          Who to mention. Plain text such as @tectonic-devs may not notify a user group;
+          use the group tag <!subteam^GROUP_ID> if it does not.
+        type: string
+        required: false
+        default: '@tectonic-devs'
+    secrets:
+      SLACK_TOKEN:
+        description: Slack token
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Slack message
+        env:
+          SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
+          SLACK_CHANNEL: ${{ inputs.slack_channel }}
+          SLACK_MENTION: ${{ inputs.slack_mention }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          REPO_NAME="${REPOSITORY#*/}"
+          TITLE="$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
+
+          PAYLOAD=$(jq -n \
+            --arg channel "$SLACK_CHANNEL" \
+            --arg mention "$SLACK_MENTION" \
+            --arg repo "$REPO_NAME" \
+            --arg branch "$BRANCH" \
+            --arg actor "$ACTOR" \
+            --arg title "$TITLE" \
+            --arg commit_url "$COMMIT_URL" \
+            --arg run_url "$RUN_URL" \
+            '{
+              channel: $channel,
+              text: "\($repo) was updated on \($branch)",
+              blocks: [
+                {
+                  type: "header",
+                  text: {type: "plain_text", text: "📦 \($repo) updated on \($branch)"}
+                },
+                {
+                  type: "section",
+                  text: {type: "mrkdwn", text: "\($mention) the repo was updated. Please refresh your local config."}
+                },
+                {
+                  type: "context",
+                  elements: [{type: "mrkdwn", text: "\($title) · by \($actor)"}]
+                },
+                {
+                  type: "actions",
+                  elements: (
+                    (if $commit_url != "" then [{type: "button", text: {type: "plain_text", text: "🔗 View Commit"}, url: $commit_url}] else [] end)
+                    + [{type: "button", text: {type: "plain_text", text: "📋 View Workflow"}, url: $run_url}]
+                  )
+                }
+              ]
+            }')
+
+          RESPONSE=$(curl -s -X POST https://slack.com/api/chat.postMessage \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $SLACK_TOKEN" \
+            -d "$PAYLOAD")
+
+          if [ "$(printf '%s' "$RESPONSE" | jq -r '.ok')" != "true" ]; then
+            echo "::warning::Slack notification failed: $(printf '%s' "$RESPONSE" | jq -r '.error // "unknown"')"
+          fi
