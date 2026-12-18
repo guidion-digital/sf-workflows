@@ -52,6 +52,16 @@ on:
         type: string
         required: false
         default: "tectonic-code"
+      SF_SCRATCH_SIGNUP_CONNECTED_APP:
+        description: Connected App used by scratch org signup. PlatformCLI avoids C-1016 when the Dev Hub is authenticated via an External Client App
+        type: string
+        required: false
+        default: "PlatformCLI"
+      SF_SCRATCH_SIGNUP_CALLBACK_URL:
+        description: Callback URL for the scratch org signup Connected App
+        type: string
+        required: false
+        default: "http://localhost:1717/OauthRedirect"
     secrets:
       SF_CLIENT_KEY:
         required: false
@@ -95,6 +105,8 @@ jobs:
       SF_DEVHUB_CLIENT_ID: ${{ inputs.SF_DEVHUB_CLIENT_ID }}
       SF_DEVHUB_CLIENT_KEY: ${{ secrets.SF_DEVHUB_CLIENT_KEY }}
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      SF_SCRATCH_SIGNUP_CONNECTED_APP: ${{ inputs.SF_SCRATCH_SIGNUP_CONNECTED_APP }}
+      SF_SCRATCH_SIGNUP_CALLBACK_URL: ${{ inputs.SF_SCRATCH_SIGNUP_CALLBACK_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
