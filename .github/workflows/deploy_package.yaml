@@ -47,6 +47,16 @@ on:
         type: string
         required: false
         default: 'false'
+      SF_SCRATCH_SIGNUP_CONNECTED_APP:
+        description: Connected App used by scratch org signup (works around forcedotcom/cli#3515 for Dev Hubs authenticated via an External Client App)
+        type: string
+        required: false
+        default: "PlatformCLI"
+      SF_SCRATCH_SIGNUP_CALLBACK_URL:
+        description: Callback URL for the scratch org signup Connected App; must be set together with SF_SCRATCH_SIGNUP_CONNECTED_APP
+        type: string
+        required: false
+        default: "http://localhost:1717/OauthRedirect"
       SLACK_CHANNEL:
         description: Channel to notifify about a deployment 
         type: string
@@ -95,6 +105,8 @@ jobs:
       SF_DEVHUB_CLIENT_ID: ${{ inputs.SF_DEVHUB_CLIENT_ID }}
       SF_DEVHUB_CLIENT_KEY: ${{ secrets.SF_DEVHUB_CLIENT_KEY }}
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      SF_SCRATCH_SIGNUP_CONNECTED_APP: ${{ inputs.SF_SCRATCH_SIGNUP_CONNECTED_APP }}
+      SF_SCRATCH_SIGNUP_CALLBACK_URL: ${{ inputs.SF_SCRATCH_SIGNUP_CALLBACK_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
