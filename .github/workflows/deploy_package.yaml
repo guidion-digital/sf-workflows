@@ -95,6 +95,11 @@ jobs:
       SF_DEVHUB_CLIENT_ID: ${{ inputs.SF_DEVHUB_CLIENT_ID }}
       SF_DEVHUB_CLIENT_KEY: ${{ secrets.SF_DEVHUB_CLIENT_KEY }}
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # DEBUG (temporary, C-1016 investigation): set the scratch signup app explicitly
+      # instead of relying on the plugin's in-process default, and enable CLI debug logs.
+      SF_SCRATCH_SIGNUP_CONNECTED_APP: PlatformCLI
+      SF_SCRATCH_SIGNUP_CALLBACK_URL: http://localhost:1717/OauthRedirect
+      SF_LOG_LEVEL: debug
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
@@ -112,10 +117,28 @@ jobs:
         run: |
             echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > .npmrc
             npm ci
+      # DEBUG (temporary): names only, plus the non-secret signup app value; no secret values are printed.
+      - name: "Debug: signup environment"
+        run: |
+            for v in SF_SCRATCH_SIGNUP_CONNECTED_APP SF_SCRATCH_SIGNUP_CALLBACK_URL SFDX_CLIENT_SECRET SF_CLIENT_SECRET SF_LOG_LEVEL; do
+              if [ -n "${!v+x}" ]; then echo "$v is set"; else echo "$v is unset"; fi
+            done
+            echo "SF_SCRATCH_SIGNUP_CONNECTED_APP=${SF_SCRATCH_SIGNUP_CONNECTED_APP}"
+            echo "SF/SFDX variable names in the job environment:"
+            env | cut -d= -f1 | grep -E '^(SF|SFDX)_' | sort
+            npx sf --version
       - name: Deploy package
         id: deploy_package
         timeout-minutes: 180
         run: npx semantic-release -e @gdn/semantic-release-sfdx-config
+      # DEBUG (temporary): print only the CLI's scratch signup decision lines, never the full log.
+      - name: "Debug: CLI scratch signup log lines"
+        if: always()
+        run: |
+            shopt -s nullglob
+            files=(~/.sf/sf-*.log)
+            if [ ${#files[@]} -eq 0 ]; then echo "No CLI log files found"; exit 0; fi
+            grep -hoE '"msg":"(isJwtFlow|signupAppOverridden|preparing scratch org|scratch org has recordId|the scratch org def file has settings)[^"]*"' "${files[@]}" || echo "No signup lines found"
       - name: Upload Apex test results
         if: always()
         uses: actions/upload-artifact@v7
